@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 PLATFORM_PRESETS: dict[str, tuple[int, int, str]] = {
     "instagram_post":       (1080, 1080, "Instagram Post"),
@@ -38,19 +38,20 @@ MODEL_FOR_PROVIDER: dict[str, str] = {
     "gemini": "gemini-3-pro-image-preview",
 }
 
-_BRAND_NAME_NON_ALNUM = re.compile(r"[^a-z0-9]+")
+# Keep Arabic letters, vowel marks and digits while excluding punctuation and bidi controls.
+_BRAND_NAME_NON_ALNUM = re.compile(
+    r"[^a-z0-9\u0620-\u065f\u0660-\u0669\u066e-\u06d3\u06f0-\u06fc]+"
+)
 
 
 def sanitize_brand_name(raw: str) -> str:
     cleaned = _BRAND_NAME_NON_ALNUM.sub("-", raw.lower()).strip("-")
-    if not cleaned:
-        return "brand"
     truncated = cleaned[:40].rstrip("-")
-    return truncated or "brand"
+    return truncated if any(char.isalnum() for char in truncated) else "brand"
 
 
 def build_download_filename(
     brand_name: str, preset_identifier: str, completed_at: datetime
 ) -> str:
-    ts = completed_at.astimezone(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    ts = completed_at.astimezone(UTC).strftime("%Y%m%d-%H%M%S")
     return f"{sanitize_brand_name(brand_name)}-{preset_identifier}-{ts}.png"
